@@ -51,6 +51,6 @@
 ## 対応するハンズオン資料
 
 - アプリの実行条件・料金・後片付けは[共有アプリ v1.0.2 の手順書](https://github.com/toma1110/aws-observability-sample-app/blob/27cb21666746179fb8fd83aab73fcbcf98e3aa41/README.md)で確認できます。
-- 調査に使うログ、質問、回答の保存方法は[第25講のログ調査手順](https://github.com/toma1110/ai-poc-to-production-fde-hands-on/blob/45f56990c2422a99046560d33510cbaaff4f0c1c/consumers/ai-poc-to-production-fde/s05/README.md)で確認できます。
+- 調査に使うログ、質問、回答の保存方法は[第25講のログ調査手順](https://github.com/toma1110/ai-poc-to-production-fde-hands-on/blob/3e09e02929e852f9ce51f0ed649c0516a466bd91/consumers/ai-poc-to-production-fde/s05/README.md)で確認できます。
 
 第9章では保存済みの記録を使います。講師の実行例を使った場合は、出所に「講師の実行例」と書いてください。第25講の手順書には、演習ファイルの版（`f88b24e37cafe327f042cba8ef4a59b16078a6bf`）がすでに指定されています。第9章の資料のURLから版番号を転記したり、調査をやり直したりする必要はありません。

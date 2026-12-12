@@ -12,7 +12,7 @@
 
 ## ファイルを準備して記入する
 
-この演習はPCで行います。CloudShellにある自分の実行記録を使う場合は、[第25講の手順書](https://github.com/toma1110/ai-poc-to-production-fde-hands-on/blob/45f56990c2422a99046560d33510cbaaff4f0c1c/consumers/ai-poc-to-production-fde/s05/README.md)に従って先にPCへ保存してください。実行記録と、この章で記入するワークシートは別のファイルです。
+この演習はPCで行います。CloudShellにある自分の実行記録を使う場合は、[第25講の手順書](https://github.com/toma1110/ai-poc-to-production-fde-hands-on/blob/3e09e02929e852f9ce51f0ed649c0516a466bd91/consumers/ai-poc-to-production-fde/s05/README.md)に従って先にPCへ保存してください。実行記録と、この章で記入するワークシートは別のファイルです。
 
 1. PCに `ドキュメント\FDE-case-work` などの作業フォルダーを作ります。上の「架空ケース」と「L02 業務フローと優先課題」をGitHubで開き、それぞれのページの **Raw** を選び、本文をMarkdownファイルとしてこの作業フォルダーへ保存します。ダウンロードした原本は残し、記入用に `l02-working.md` というコピーを作ります。PC上のMarkdown対応エディターでこのコピーを開きます。
 2. ケースの「現在の業務（聞き取り前の仮説）」を読んで、L02に流れ、優先課題、質問を書きます。これは顧客へ聞く前の仮説として記録します。S05の技術記録から分かるのは選定ログの記載内容までです。`status=500`、`durationMs=0.07`、`RuntimeError`だけでは根本原因や顧客影響は分からない、と残してください。
@@ -23,7 +23,7 @@
 
 ## この演習で使う技術記録
 
-自分が第5章で保存した記録、またはケース資料とL04に載っている講師の実行例を使います。講師の例を使うときは、どこから引用し、何を測った値かを記入してください。[共有アプリ v1.0.2 の手順書](https://github.com/toma1110/aws-observability-sample-app/blob/27cb21666746179fb8fd83aab73fcbcf98e3aa41/README.md)と[第25講のログ調査手順](https://github.com/toma1110/ai-poc-to-production-fde-hands-on/blob/45f56990c2422a99046560d33510cbaaff4f0c1c/consumers/ai-poc-to-production-fde/s05/README.md)は、入力や記録の意味を確認するときに参照できます。
+自分が第5章で保存した記録、またはケース資料とL04に載っている講師の実行例を使います。講師の例を使うときは、どこから引用し、何を測った値かを記入してください。[共有アプリ v1.0.2 の手順書](https://github.com/toma1110/aws-observability-sample-app/blob/27cb21666746179fb8fd83aab73fcbcf98e3aa41/README.md)と[第25講のログ調査手順](https://github.com/toma1110/ai-poc-to-production-fde-hands-on/blob/3e09e02929e852f9ce51f0ed649c0516a466bd91/consumers/ai-poc-to-production-fde/s05/README.md)は、入力や記録の意味を確認するときに参照できます。
 
 このL02からL05までのワークシート記入では、保存済みのケースと実行記録を使うため、新たなAWS resourceの作成、AWS呼び出し、Bedrock推論は行いません。このファイル編集手順自体にAWSやBedrockの利用料金は発生しません。共有アプリを別途実行する場合は、この演習資料の記入とは別の作業です。実行条件、料金、cleanupを確認してから、固定版READMEの手順に従ってください。
 
