@@ -73,7 +73,7 @@ python3 investigate.py --show-log --request-id "$REQUEST_ID"
 
 人の調査にかかった時間は、調べ始める前と終わった後に、実際の時刻とタイムゾーンを記録してください。たとえば`date --iso-8601=seconds`はCloudShellの時刻とタイムゾーンを表示します。時刻や結論を後から推測して埋めないでください。
 
-テンプレートをコピーして編集します。
+テンプレートをコピーして編集します。前の調査記録が残っていたら、上書きせず、先に「次のIDを調べるとき」を確認してください。
 
 ```bash
 cp human-investigation.template.json human-investigation.json
@@ -114,7 +114,7 @@ AIは必須の`search_run_logs` toolを一度呼び、選んだ`requestId`のロ
 
 回答は`ai-investigation-<requestId>.json`に保存されます。このファイルには、人の記録、対象ログ、AI回答、各Converse応答の利用量、API応答時間が含まれます。API応答時間は人が回答を確認・修正した時間ではありません。
 
-AIの回答を確認するときは、実際に確認を始めた時刻と終えた時刻を記録し、回答を残した点・修正した点、追加で見た証拠、不確実なまま残った点を記入します。
+AIの回答を確認するときは、実際に確認を始めた時刻と終えた時刻を記録します。`ai-review.json` の `kept_or_corrected_findings` の冒頭に今回の `requestId` を書き、回答を残した点と修正した点を続けます。追加で見た証拠と不確かな点も記入します。
 
 ```bash
 cp ai-review.template.json ai-review.json
@@ -144,17 +144,34 @@ python3 investigate.py --smoke-test-only
 
 ## 記録を保存して後段へ進む
 
-S06の評価やS09の提案で使う記録は、共有アプリを削除する前にCloudShellの外へ保存します。S05の資料フォルダーから共有アプリのリポジトリ直下へ戻り、今回の実行用フォルダーとZIPを一意なUTC日時で作ります。既存の同名フォルダーまたはZIPがあれば上書きせず停止し、別の日時でやり直します。
+### 何を保存するか
+
+次の章で使う記録を、共有アプリを片付ける前にPCへ保存します。**実際のログを調べた場合は、リクエストIDごとに1つのZIPを作ります。**
+
+| 行ったこと | 保存するもの |
+| --- | --- |
+| 人だけでログを調べた | `run-evidence.txt` と `human-investigation.json` の2点で次へ進めます。 |
+| AIにも同じログを渡した | 上の2点に、対象IDのAI調査結果、作成した確認記録、利用回数の記録を加えます。失敗した場合も、残った記録は保存します。 |
+| 架空ログで動作確認もした | 動作確認の結果は別ファイルでZIPに入ります。人とAIを比較するデータからは除きます。 |
+
+**架空ログの動作確認だけを行った場合**は、実ログも人の回答も不要です。次のZIP作成は飛ばしてください。S05の資料フォルダーで `realpath -e smoke-test-only.json api-usage.json` を実行し、表示された絶対パスを **Actions → Download file** に1件ずつ貼り付けます。PCの動作確認用フォルダーに保存し、下の照合表の最後の2行を確認します。結果が見つからないときはエラーと利用回数を確認し、再実行しません。
+
+### 1件分のZIPを作る
+
+S05の資料フォルダーで始めます。下の手順は人の記録を検証し、そこから対象のIDを取り出します。AIは呼び出しません。別のIDを調べたときの確認記録が残っている場合は、先に「次のIDを調べるとき」を確認してください。
 
 ```bash
-cd ../../..
-pwd
-REQUEST_ID='今回調べたログに表示された実際のrequestId'
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_ROOT="$HOME/s05-records"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
 ZIP_PATH="$RUN_ROOT/$RUN_ID.zip"
-if [ -e "$RUN_DIR" ] || [ -e "$ZIP_PATH" ]; then
+if ! RESULT="$(python3 investigate.py --validate-only)"; then
+  echo "S05の作業場所と人の調査記録を確認してください。"
+elif ! REQUEST_ID="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["requestId"])' <<< "$RESULT")"; then
+  echo "対象IDを読み取れなかったため停止しました。"
+elif ! cd ../../..; then
+  echo "共有アプリのフォルダーに戻れなかったため停止しました。"
+elif [ -e "$RUN_DIR" ] || [ -e "$ZIP_PATH" ]; then
   echo "同名の保存先があるため停止しました。既存の内容は上書きしないでください。"
 elif mkdir -p "$RUN_ROOT" && mkdir "$RUN_DIR"; then
   if cp run-evidence.txt "$RUN_DIR/" && cp consumers/ai-poc-to-production-fde/s05/human-investigation.json \
@@ -172,7 +189,7 @@ elif mkdir -p "$RUN_ROOT" && mkdir "$RUN_DIR"; then
       fi
     done
     if [ "$COPY_OK" = true ]; then
-      (cd "$RUN_DIR" && python3 -m zipfile -c "$ZIP_PATH" "${ARCHIVE_FILES[@]}") && echo "保存先を作成しました: $RUN_ID"
+      (cd "$RUN_DIR" && python3 -m zipfile -c "$ZIP_PATH" "${ARCHIVE_FILES[@]}") && printf '保存先を作成しました: %s\n対象ID: %s\n' "$RUN_ID" "$REQUEST_ID"
     else
       echo "今回の記録をすべて保存できなかったため停止しました。"
     fi
@@ -184,9 +201,25 @@ else
 fi
 ```
 
-`REQUEST_ID`の値は説明文ではなく、今回調べたログの実際のrequest IDに置き換えます。Bedrockを使わず人の調査だけを記録した場合も、`run-evidence.txt`と`human-investigation.json`を保存できます。AI調査や架空ログの動作確認を行った場合は、存在する結果JSONと`api-usage.json`も保存されます。人の調査記録とAIの結果を混同しないでください。`保存先を作成しました`と表示された場合だけ続けます。同名フォルダーまたはZIPがある、保存に失敗したという表示が出た場合は停止し、`RUN_ID`を別の現在時刻に変えてこの手順を最初からやり直してください。既存の保存先は再利用しません。`RUN_ID`、`RUN_DIR`、`ZIP_PATH`を確認し、保存ファイル名とサイズ、各JSONのrequest ID・実行値・利用量が今回の記録と一致することを確かめます。ZIPの中身は`python3 -m zipfile -l "$ZIP_PATH"`で一覧表示し、`run-evidence.txt`と今回作成された各JSONが入っていることを確認してください。
+「保存先を作成しました」と表示されたら、`RUN_ID`（保存した日時）と `REQUEST_ID`（調べたログのID）を控えます。同名の保存先がある場合や失敗した場合は、既存の内容を上書きしません。原因を確認し、S05の資料フォルダーに戻ってから新しい日時でZIPを作り直します。
 
-CloudShellで`realpath "$ZIP_PATH"`を実行し、表示された絶対パスをコピーします。**Actions → Download file** のファイル名欄には、`$HOME`のような変数ではなく、コピーした実際の絶対パスを入力して受講者PCへダウンロードします。PCの `ドキュメント\FDE-course-records\S05\<RUN_ID>` など自分の学習記録用フォルダーへ展開し、`run-evidence.txt`と各JSONが開けて同じrequest IDを含むことを確認します。S06とS09ではこの保存版を参照します。S05資料の取得先やCloudShell上の一時作業フォルダーは記録の保管先にしないでください。
+### PCで開いて照合する
+
+1. CloudShellで `python3 -m zipfile -l "$ZIP_PATH"` を実行し、一覧のファイル名とサイズを確認します。必要なファイルが足りない場合は、元の記録を残して保存手順を見直します。
+2. `realpath "$ZIP_PATH"` で表示された絶対パスをコピーし、**Actions → Download file** に貼り付けます。PCで `ドキュメント\FDE-course-records\S05\<RUN_ID>` など、今回専用のフォルダーに展開します。
+3. 保存したファイルをPCで開き、次の表で今回行った作業に当たる行を確認します。第6章の評価と第9章の提案には、この保存版を使います。
+
+| ファイル | 確認すること |
+| --- | --- |
+| `run-evidence.txt` と `human-investigation.json` | 選んだログの `requestId` と人の記録の `request_id` が一致し、`evidence_request_ids` にもそのIDが含まれること。 |
+| `ai-investigation-<requestId>.json` | ファイル名と `request_id` を照合します。`status` が `completed` なら `tool_result.app_log.requestId` も同じか確認します。失敗や中断の記録は完成した回答に数えません。 |
+| `ai-review.json` | 専用のID欄はありません。`kept_or_corrected_findings` に書いた対象IDと、確認開始・終了時刻、修正内容を見直します。 |
+| `api-usage.json` | この資料フォルダーでの累計です。通常調査は `main_request_calls` の対象ID、動作確認は `smoke_calls` を見ます。呼び出し回数には失敗も含まれます。 |
+| `smoke-test-only.json` | `test_only` が `true` で、架空のIDは `SYNTHETIC-SMOKE-ONLY` です。実ログのIDとは照合しません。 |
+
+### 次のIDを調べるとき
+
+ZIPには指定した1件のAI調査結果だけが入ります。次のIDに進む前に、前のZIPをPCで開いて確認し、S05の資料フォルダーにある前の `human-investigation.json` と、作成した場合は `ai-review.json` を別の場所へ退避します。次の調査では空のテンプレートから書き始めます。元のログ、ID別のAI調査結果、累計の `api-usage.json` はそのまま残してください。
 
 AI調査が未完了で後から同じ実行を再開する場合は、CloudShellの同じ作業場所とS05資料フォルダーを使い、残っている`api-usage.json`を保ったまま続けます。すでに上限に達した枠や一度使ったrequest IDを再実行しません。`api-usage.json`を削除・初期化して同じ実行の回数を戻すこともできません。再開前に、残り回数と保存済みの人の記録を確認してください。
 
@@ -194,7 +227,14 @@ AI調査が未完了で後から同じ実行を再開する場合は、CloudShel
 
 S05資料を使ったログ調査とBedrock呼出しは追加の永続AWSリソースを作成しません。Bedrock Runtimeの呼出し料金は発生します。共有アプリのLambdaとCloudWatch Logsは共有アプリのstackが存在する間残るため、別料金が発生します。演習後は共有アプリREADMEの手順でstackを削除し、CloudWatch Logsや実行中のリソースが残っていないことを確認してください。
 
-PCへ保存したファイルを開いて内容を確認するまでは、CloudShell上の記録を削除しないでください。後段のS06評価とS09提案で使い終えた後、CloudShellで今回の実行記録を削除できます。まだ同じS05実行を再開する可能性がある間は、`api-usage.json`と作業ファイルを残し、同じ実行をやり直さないでください。`api-usage.json`は同じ実行の回数を戻すために削除・初期化しないでください。
+### CloudShellに残った学習記録
+
+PCで全件の保存物を開き、第6章と第9章で使い終えた後に片付けます。途中で再開する場合は、作業ファイルと `api-usage.json` を消さずに残してください。
+
+- 動作確認だけの場合は下のコマンドを使いません。もう再開しないことを確認し、今回の `smoke-test-only.json` と `api-usage.json` だけを片付けます。
+- 実ログを調べた場合は、共有アプリのリポジトリ直下に戻り、`pwd` を確認してください。下のコマンドは指定した1件分の保存先に加え、作業場所の元ログ、人の記録、確認記録、利用回数の記録も削除します。複数件ある場合は**すべてのZIPをPCで確認してから**、控えたIDと保存日時の組ごとに実行します。別の場所に退避した記録は、PCの保存内容と照合して個別に片付けます。
+
+まず `REQUEST_ID` と `RUN_ID` に控えた値を入れて一覧を表示します。この段階ではまだ削除しません。
 
 ```bash
 REQUEST_ID='今回調べたログに表示された実際のrequestId'
@@ -202,6 +242,13 @@ RUN_ID='上の保存で表示された実際のRUN_ID'
 RUN_ROOT="$HOME/s05-records"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
 ZIP_PATH="$RUN_ROOT/$RUN_ID.zip"
+pwd
+ls -la "$RUN_DIR" && python3 -m zipfile -l "$ZIP_PATH"
+```
+
+保存日時・対象ID・ファイル名をPCの控えと照合し、今回の保存物だけが並ぶことを確認してください。別のファイルがある場合、一覧を確認できない場合、または作業場所が違う場合は停止します。確認できた場合に限り、同じターミナルで次を実行します。
+
+```bash
 if [ -d "$RUN_DIR" ] && [ -f "$ZIP_PATH" ]; then
   if ls -la "$RUN_DIR" && python3 -m zipfile -l "$ZIP_PATH"; then
     rm -f "$RUN_DIR/run-evidence.txt" \
@@ -228,4 +275,4 @@ else
 fi
 ```
 
-`REQUEST_ID`と`RUN_ID`には今回の実際の値を入れ、まず`pwd`で共有アプリのリポジトリ直下にいることを確かめてください。S06とS09で必要な記録をPC側で使い終えた後に限り、この手順を実行します。ZIP一覧と`RUN_DIR`の中身を確認し、今回の保存物だけであることを確かめてから実行してください。最初に`RUN_DIR`内の既知のファイルだけを個別に削除し、`rmdir`で空になったことを確認します。`rmdir`に失敗した場合は中身を調べ、残ったファイルを確認せず削除しないでください。続いてZIPとS05の今回の実行記録を個別に削除し、`ls`と`test`で残存がないことを確認します。ここでの`api-usage.json`削除は後片付けだけに使い、利用回数を戻す目的では行いません。共有アプリのstackとAWSリソースは、別途、共有アプリREADMEの手順で削除・残存確認してください。
+`rmdir` が失敗したら、フォルダーに何が残っているか調べます。確認していないファイルは消さないでください。`api-usage.json` の削除は演習終了時の片付けに限ります。共有アプリのAWSリソースの削除と残存確認は、共有アプリの手順書に沿って別に行います。
